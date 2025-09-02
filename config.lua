@@ -41,6 +41,7 @@ Config.HotwireChance = 0.8 -- Chance for successful hotwire or not
 Config.TimeBetweenHotwires = 5000 -- Time in ms between hotwire attempts
 Config.minHotwireTime = 500 -- Minimum hotwire time in ms
 Config.maxHotwireTime = 1000 --  Maximum hotwire time in ms
+Config.ExposedWiresChance = 0.2 -- Chance hotwiring leaves exposed wires for engine control without keys
 
 -- Police Alert Settings
 Config.AlertCooldown = 10000 -- 10 seconds
