@@ -344,6 +344,8 @@ local ped = PlayerPedId()
             SetVehicleEngineOn(vehicle, false, false, true)
         else
             Notify(Lang:t('notify.vlockpick'), 'success')
+            -- unlock locally so the first attempt succeeds without needing a second try
+            SetVehicleDoorsLocked(vehicle, 1)
             TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(vehicle), 1)
         end
     else
