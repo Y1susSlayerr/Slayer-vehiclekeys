@@ -34,6 +34,27 @@ local IsHotwiring = false
 local trunkclose = true
 local looped = false
 
+-- keep engine running when player exits the vehicle
+local lastVehicle = nil
+local lastEngineState = false
+
+CreateThread(function()
+    while true do
+        local ped = PlayerPedId()
+        if IsPedInAnyVehicle(ped, false) then
+            local veh = GetVehiclePedIsIn(ped, false)
+            lastVehicle = veh
+            lastEngineState = GetIsVehicleEngineRunning(veh)
+        elseif lastVehicle then
+            if lastEngineState and (HasKeys(QBCore.Functions.GetPlate(lastVehicle)) or AreKeysJobShared(lastVehicle) or (Entity(lastVehicle).state and Entity(lastVehicle).state.vh_hotwire_exposed)) then
+                SetVehicleEngineOn(lastVehicle, true, true, false)
+            end
+            lastVehicle = nil
+        end
+        Wait(500)
+    end
+end)
+
 local function robKeyLoop()
     if looped == false then
         looped = true
