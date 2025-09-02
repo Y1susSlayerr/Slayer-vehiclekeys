@@ -19,7 +19,7 @@ local function Notify(msg, ntype)
     else
         -- QBCore notify (fallback)
         if QBCore and QBCore.Functions and QBCore.Functions.Notify then
-            Notify(msg, ntype)
+            QBCore.Functions.Notify(msg, ntype)
         else
             print('[Slayer-vehiclekeys] '..msg)
         end
