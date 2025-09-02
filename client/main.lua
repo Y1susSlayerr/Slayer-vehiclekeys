@@ -31,7 +31,6 @@ local canCarjack = true
 local AlertSend = false
 local lastPickedVehicle = nil
 local IsHotwiring = false
-local trunkclose = true
 local looped = false
 
 -- keep engine running when player exits the vehicle
@@ -186,16 +185,7 @@ exports('removeNoLockVehicles', removeNoLockVehicles)
 -----------------------
 RegisterKeyMapping('togglelocks', Lang:t('info.tlock'), 'keyboard', 'L')
 RegisterCommand('togglelocks', function()
-    local ped = PlayerPedId()
-    if IsPedInAnyVehicle(ped, false) then
-        ToggleVehicleLockswithoutnui(GetVehicle())
-    else
-        if Config.UseKeyfob then
-            openmenu()
-        else
-            ToggleVehicleLockswithoutnui(GetVehicle())
-        end
-    end
+    ToggleVehicleLockswithoutnui(GetVehicle())
 end)
 
 RegisterKeyMapping('engine', Lang:t('info.engine'), 'keyboard', 'G')
@@ -284,7 +274,7 @@ end)
 
 RegisterNetEvent('lockpicks:UseLockpick', function(isAdvanced)
                     local ped = PlayerPedId()
--- If using lockpick while inside as driver, always route to Hotwire (Slayer_games)
+-- If using lockpick while inside as driver, always route to Hotwire
     local veh = IsPedInAnyVehicle(ped, false) and GetVehiclePedIsIn(ped, false) or 0
     if veh ~= 0 and GetPedInVehicleSeat(veh, -1) == ped then
         local plate = QBCore.Functions.GetPlate(veh)
@@ -323,13 +313,8 @@ local ped = PlayerPedId()
     if #(pos - GetEntityCoords(vehicle)) > 2.5 then return end
     if GetVehicleDoorLockStatus(vehicle) <= 0 then return end
 
-    local difficulty = isAdvanced and 'easy' or 'medium' -- Easy for advanced lockpick, medium by default
-    local __sg_success, __sg_done = false, false
-    exports['Slayer_games']:StartLockpick({}, function(s, result)
-        __sg_success = s; __sg_done = true
-    end)
-    while not __sg_done do Wait(0) end
-    local success = __sg_success
+    local successChance = isAdvanced and 0.8 or 0.5
+    local success = (math.random() <= successChance)
     local chance = math.random()
     if success then
         -- Mark vehicle to require hotwire after lockpick
@@ -372,12 +357,6 @@ end)
 -----------------------
 ----   Functions   ----
 -----------------------
-function openmenu()
-    TriggerServerEvent('InteractSound_SV:PlayWithinDistance', 0.5, 'key', 0.3)
-    SendNUIMessage({ casemenue = 'open' })
-    SetNuiFocus(true, true)
-end
-
 function ToggleEngine(veh)
     if veh then
         local EngineOn = GetIsVehicleEngineRunning(veh)
@@ -518,116 +497,6 @@ function AreKeysJobShared(veh)
     return false
 end
 
-function ToggleVehicleLocks(veh)
-    if veh then
-        if not isBlacklistedVehicle(veh) then
-            if HasKeys(QBCore.Functions.GetPlate(veh)) or AreKeysJobShared(veh) then
-                local ped = PlayerPedId()
-                local vehLockStatus = GetVehicleDoorLockStatus(veh)
-                loadAnimDict('anim@mp_player_intmenu@key_fob@')
-                TaskPlayAnim(ped, 'anim@mp_player_intmenu@key_fob@', 'fob_click', 3.0, 3.0, -1, 49, 0, false, false, false)
-                TriggerServerEvent('InteractSound_SV:PlayWithinDistance', 5, 'lock', 0.3)
-                NetworkRequestControlOfEntity(veh)
-                while NetworkGetEntityOwner(veh) ~= 128 do
-                    NetworkRequestControlOfEntity(veh)
-                    Wait(0)
-                end
-                if vehLockStatus == 1 then
-                    TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(veh), 2)
-                    Notify(Lang:t('notify.vlock'), 'primary')
-                end
-                SetVehicleLights(veh, 2)
-                Wait(250)
-                SetVehicleLights(veh, 1)
-                Wait(200)
-                SetVehicleLights(veh, 0)
-                Wait(300)
-                ClearPedTasks(ped)
-            else
-                Notify(Lang:t('notify.ydhk'), 'error')
-            end
-        else
-            TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(veh), 1)
-        end
-    end
-end
-
-function ToggleVehicleunLocks(veh)
-    if veh then
-        if not isBlacklistedVehicle(veh) then
-            if HasKeys(QBCore.Functions.GetPlate(veh)) or AreKeysJobShared(veh) then
-                local ped = PlayerPedId()
-                local vehLockStatus = GetVehicleDoorLockStatus(veh)
-                loadAnimDict('anim@mp_player_intmenu@key_fob@')
-                TaskPlayAnim(ped, 'anim@mp_player_intmenu@key_fob@', 'fob_click', 3.0, 3.0, -1, 49, 0, false, false, false)
-                TriggerServerEvent('InteractSound_SV:PlayWithinDistance', 5, 'lock', 0.3)
-                NetworkRequestControlOfEntity(veh)
-                if vehLockStatus == 2 then
-                    TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(veh), 1)
-                    Notify(Lang:t('notify.vunlock'), 'success')
-                end
-                SetVehicleLights(veh, 2)
-                Wait(250)
-                SetVehicleLights(veh, 1)
-                Wait(200)
-                SetVehicleLights(veh, 0)
-                Wait(300)
-                ClearPedTasks(ped)
-            else
-                Notify(Lang:t('notify.ydhk'), 'error')
-            end
-        else
-            TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(veh), 1)
-        end
-    end
-end
-
-function ToggleVehicleTrunk(veh)
-    if veh then
-        if not isBlacklistedVehicle(veh) then
-            if HasKeys(QBCore.Functions.GetPlate(veh)) or AreKeysJobShared(veh) then
-                local ped = PlayerPedId()
-                local boot = GetEntityBoneIndexByName(GetVehiclePedIsIn(PlayerPedId(), false), 'boot')
-                loadAnimDict('anim@mp_player_intmenu@key_fob@')
-                TaskPlayAnim(ped, 'anim@mp_player_intmenu@key_fob@', 'fob_click', 3.0, 3.0, -1, 49, 0, false, false, false)
-                TriggerServerEvent('InteractSound_SV:PlayWithinDistance', 5, 'lock', 0.3)
-                NetworkRequestControlOfEntity(veh)
-                if boot ~= -1 or DoesEntityExist(veh) then
-                    if trunkclose == true then
-                        SetVehicleLights(veh, 2)
-                        Wait(150)
-                        SetVehicleLights(veh, 0)
-                        Wait(150)
-                        SetVehicleLights(veh, 2)
-                        Wait(150)
-                        SetVehicleLights(veh, 0)
-                        Wait(150)
-                        SetVehicleDoorOpen(veh, 5)
-                        trunkclose = false
-                        ClearPedTasks(ped)
-                    else
-                        SetVehicleLights(veh, 2)
-                        Wait(150)
-                        SetVehicleLights(veh, 0)
-                        Wait(150)
-                        SetVehicleLights(veh, 2)
-                        Wait(150)
-                        SetVehicleLights(veh, 0)
-                        Wait(150)
-                        SetVehicleDoorShut(veh, 5)
-                        trunkclose = true
-                        ClearPedTasks(ped)
-                    end
-                end
-            else
-                Notify(Lang:t('notify.ydhk'), 'error')
-            end
-        else
-            TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(veh), 1)
-        end
-    end
-end
-
 function GetOtherPlayersInVehicle(vehicle)
     local otherPeds = {}
     for seat = -1, GetVehicleModelNumberOfSeats(GetEntityModel(vehicle)) - 2 do
@@ -679,35 +548,27 @@ function Hotwire(vehicle, plate)
 
     SetVehicleAlarm(vehicle, true)
     SetVehicleAlarmTimeLeft(vehicle, hotwireTime)
-    exports['Slayer_games']:StartWires({}, function(success, result)
-        if success then
-            TriggerServerEvent('hud:server:GainStress', math.random(1, 4))
-            if (math.random() <= Config.HotwireChance) then
-                local st = Entity(vehicle).state
-                if st then
-                    st:set('vh_hotwired', true, true)
-                    st:set('vh_require_hotwire', false, true)
-                    if math.random() <= Config.ExposedWiresChance then
-                        st:set('vh_hotwire_exposed', true, true)
-                    end
-                end
-                TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(vehicle), 1)
-                SetVehicleEngineOn(vehicle, true, true, true)
-            else
-                Notify(Lang:t('notify.fvlockpick'), 'error')
+    TriggerServerEvent('hud:server:GainStress', math.random(1, 4))
+    if (math.random() <= Config.HotwireChance) then
+        local st = Entity(vehicle).state
+        if st then
+            st:set('vh_hotwired', true, true)
+            st:set('vh_require_hotwire', false, true)
+            if math.random() <= Config.ExposedWiresChance then
+                st:set('vh_hotwire_exposed', true, true)
             end
-            Wait(Config.TimeBetweenHotwires)
-            IsHotwiring = false
-        else
-            StopAnimTask(ped, 'anim@amb@clubhouse@tutorial@bkr_tut_ig3@', 'machinic_loop_mechandplayer', 1.0)
-            IsHotwiring = false
         end
-    end)
+        TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(vehicle), 1)
+        SetVehicleEngineOn(vehicle, true, true, true)
+    else
+        Notify(Lang:t('notify.fvlockpick'), 'error')
+    end
+    Wait(Config.TimeBetweenHotwires)
+    IsHotwiring = false
 
     SetTimeout(10000, function()
         AttemptPoliceAlert('steal')
     end)
-    IsHotwiring = false
 end
 
 function CarjackVehicle(target)
@@ -826,29 +687,3 @@ function DrawText3D(x, y, z, text)
     ClearDrawOrigin()
 end
 
------------------------
-----   NUICallback   ----
------------------------
-RegisterNUICallback('closui', function()
-    SetNuiFocus(false, false)
-end)
-
-RegisterNUICallback('unlock', function()
-    ToggleVehicleunLocks(GetVehicle())
-    SetNuiFocus(false, false)
-end)
-
-RegisterNUICallback('lock', function()
-    ToggleVehicleLocks(GetVehicle())
-    SetNuiFocus(false, false)
-end)
-
-RegisterNUICallback('trunk', function()
-    ToggleVehicleTrunk(GetVehicle())
-    SetNuiFocus(false, false)
-end)
-
-RegisterNUICallback('engine', function()
-    ToggleEngine(GetVehicle())
-    SetNuiFocus(false, false)
-end)

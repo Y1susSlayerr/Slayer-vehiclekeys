@@ -8,15 +8,13 @@ Sistema de llaves para vehículos pensado para servidores **FiveM** basados en *
 - Soporte para compartir llaves entre empleados de un mismo trabajo.
 - Funciones de forzar cerraduras, carjacking y hotwire con probabilidades configurables.
 - Posibilidad de alertar a la policía durante intentos de robo.
-- Interfaz NUI opcional y soporte para `ox_lib` o notificaciones de QBCore.
-- Traducciones disponibles en varios idiomas dentro de la carpeta `locales`.
+- Soporte para `ox_lib` o notificaciones de QBCore.
+- Sin interfaz NUI ni dependencias externas adicionales.
 
 ## Instalación
 1. Coloca la carpeta en el directorio `resources` de tu servidor.
 2. Asegúrate de tener las dependencias requeridas:
    - `qb-core`
-   - `Slayer_games`
-   - `SecureServe` (módulos incluidos en el manifiesto)
    - Opcional: `ox_lib` para las notificaciones.
 3. Agrega en tu `server.cfg`:
    ```cfg
