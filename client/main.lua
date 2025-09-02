@@ -48,30 +48,32 @@ local function robKeyLoop()
                 if entering ~= 0 and not isBlacklistedVehicle(entering) then
                     sleep = 2000
                     local plate = QBCore.Functions.GetPlate(entering)
-
                     local driver = GetPedInVehicleSeat(entering, -1)
+                    local vst = Entity(entering).state
                     for _, veh in ipairs(Config.ImmuneVehicles) do
                         if GetEntityModel(entering) == joaat(veh) then
                             carIsImmune = true
                         end
                     end
-                    -- Driven vehicle logic
-                    if driver ~= 0 and not IsPedAPlayer(driver) and not HasKeys(plate) and not carIsImmune then
-                        -- Keep NPC driven vehicles locked and engine off; keys cannot be taken
-                        TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(entering), 2)
-                        SetVehicleEngineOn(entering, false, false, true)
-                    -- Parked car logic
-                    elseif driver == 0 and entering ~= lastPickedVehicle and not HasKeys(plate) then
-                        QBCore.Functions.TriggerCallback('qb-vehiclekeys:server:checkPlayerOwned', function(playerOwned)
-                            if not playerOwned then
-                                if Config.LockNPCParkedCars then
-                                    TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(entering), 2)
-                                else
-                                    TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(entering), 1)
+                    if not (vst and vst.vh_hotwired) then
+                        -- Driven vehicle logic
+                        if driver ~= 0 and not IsPedAPlayer(driver) and not HasKeys(plate) and not carIsImmune then
+                            -- Keep NPC driven vehicles locked and engine off; keys cannot be taken
+                            TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(entering), 2)
+                            SetVehicleEngineOn(entering, false, false, true)
+                        -- Parked car logic
+                        elseif driver == 0 and entering ~= lastPickedVehicle and not HasKeys(plate) then
+                            QBCore.Functions.TriggerCallback('qb-vehiclekeys:server:checkPlayerOwned', function(playerOwned)
+                                if not playerOwned then
+                                    if Config.LockNPCParkedCars then
+                                        TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(entering), 2)
+                                    else
+                                        TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(entering), 1)
+                                    end
+                                    SetVehicleEngineOn(entering, false, false, true)
                                 end
-                                SetVehicleEngineOn(entering, false, false, true)
-                            end
-                        end, plate)
+                            end, plate)
+                        end
                     end
                 end
 
@@ -86,7 +88,10 @@ local function robKeyLoop()
 
                         local vehiclePos = GetOffsetFromEntityInWorldCoords(vehicle, 0.0, 1.0, 0.5)
                         -- removed DrawText3D search-keys hint
-                        SetVehicleEngineOn(vehicle, false, false, true)
+                        local vst = Entity(vehicle).state
+                        if not (vst and vst.vh_hotwired) then
+                            SetVehicleEngineOn(vehicle, false, false, true)
+                        end
 
                         if false then -- disabled H
                             Hotwire(vehicle, plate)
@@ -354,7 +359,7 @@ function ToggleEngine(veh)
     if veh then
         local EngineOn = GetIsVehicleEngineRunning(veh)
         if not isBlacklistedVehicle(veh) then
-            if HasKeys(QBCore.Functions.GetPlate(veh)) or AreKeysJobShared(veh) then
+            if HasKeys(QBCore.Functions.GetPlate(veh)) or AreKeysJobShared(veh) or (Entity(veh).state and Entity(veh).state.vh_hotwire_exposed) then
                 if EngineOn then
                     SetVehicleEngineOn(veh, false, false, true)
                 else
@@ -655,7 +660,16 @@ function Hotwire(vehicle, plate)
         if success then
             TriggerServerEvent('hud:server:GainStress', math.random(1, 4))
             if (math.random() <= Config.HotwireChance) then
-                TriggerServerEvent('qb-vehiclekeys:server:AcquireVehicleKeys', plate)
+                local st = Entity(vehicle).state
+                if st then
+                    st:set('vh_hotwired', true, true)
+                    st:set('vh_require_hotwire', false, true)
+                    if math.random() <= Config.ExposedWiresChance then
+                        st:set('vh_hotwire_exposed', true, true)
+                    end
+                end
+                TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(vehicle), 1)
+                SetVehicleEngineOn(vehicle, true, true, true)
             else
                 Notify(Lang:t('notify.fvlockpick'), 'error')
             end
