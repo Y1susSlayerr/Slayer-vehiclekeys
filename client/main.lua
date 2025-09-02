@@ -26,7 +26,6 @@ local function Notify(msg, ntype)
     end
 end
 local KeysList = {}
-local isTakingKeys = false
 local isCarjacking = false
 local canCarjack = true
 local AlertSend = false
@@ -58,39 +57,11 @@ local function robKeyLoop()
                     end
                     -- Driven vehicle logic
                     if driver ~= 0 and not IsPedAPlayer(driver) and not HasKeys(plate) and not carIsImmune then
-                        if IsEntityDead(driver) then
-                            if not isTakingKeys then
-                                isTakingKeys = true
-
-                                TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(entering), 1)
-                                QBCore.Functions.Progressbar('steal_keys', Lang:t('progress.takekeys'), 2500, false, false, {
-                                    disableMovement = false,
-                                    disableCarMovement = true,
-                                    disableMouse = false,
-                                    disableCombat = true
-                                }, {}, {}, {}, function() -- Done
-                                    TriggerServerEvent('qb-vehiclekeys:server:AcquireVehicleKeys', plate)
-                                    isTakingKeys = false
-                                end, function()
-                                    isTakingKeys = false
-                                end)
-                            end
-                        elseif Config.LockNPCDrivingCars then
-                            TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(entering), 2)
-                        else
-                            TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(entering), 1)
-                            TriggerServerEvent('qb-vehiclekeys:server:AcquireVehicleKeys', plate)
-
-                            --Make passengers flee
-                            local pedsInVehicle = GetPedsInVehicle(entering)
-                            for _, pedInVehicle in pairs(pedsInVehicle) do
-                                if pedInVehicle ~= GetPedInVehicleSeat(entering, -1) then
-                                    MakePedFlee(pedInVehicle)
-                                end
-                            end
-                        end
-                        -- Parked car logic
-                    elseif driver == 0 and entering ~= lastPickedVehicle and not HasKeys(plate) and not isTakingKeys then
+                        -- Keep NPC driven vehicles locked and engine off; keys cannot be taken
+                        TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(entering), 2)
+                        SetVehicleEngineOn(entering, false, false, true)
+                    -- Parked car logic
+                    elseif driver == 0 and entering ~= lastPickedVehicle and not HasKeys(plate) then
                         QBCore.Functions.TriggerCallback('qb-vehiclekeys:server:checkPlayerOwned', function(playerOwned)
                             if not playerOwned then
                                 if Config.LockNPCParkedCars then
@@ -98,6 +69,7 @@ local function robKeyLoop()
                                 else
                                     TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(entering), 1)
                                 end
+                                SetVehicleEngineOn(entering, false, false, true)
                             end
                         end, plate)
                     end
@@ -114,9 +86,9 @@ local function robKeyLoop()
 
                         local vehiclePos = GetOffsetFromEntityInWorldCoords(vehicle, 0.0, 1.0, 0.5)
                         -- removed DrawText3D search-keys hint
-SetVehicleEngineOn(vehicle, false, false, true)
+                        SetVehicleEngineOn(vehicle, false, false, true)
 
-                        if false /* disabled H */ then
+                        if false then -- disabled H
                             Hotwire(vehicle, plate)
                         end
                     end
@@ -342,7 +314,8 @@ local ped = PlayerPedId()
         lastPickedVehicle = vehicle
 
         if GetPedInVehicleSeat(vehicle, -1) == PlayerPedId() then
-            TriggerServerEvent('qb-vehiclekeys:server:AcquireVehicleKeys', QBCore.Functions.GetPlate(vehicle))
+            -- Vehicle unlocked but still requires hotwire to obtain keys
+            SetVehicleEngineOn(vehicle, false, false, true)
         else
             Notify(Lang:t('notify.vlockpick'), 'success')
             TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(vehicle), 1)
@@ -739,7 +712,6 @@ function CarjackVehicle(target)
                 carjackChance = 0.5
             end
             if math.random() <= carjackChance then
-                local plate = QBCore.Functions.GetPlate(vehicle)
                 for p = 1, #occupants do
                     local ped = occupants[p]
                     CreateThread(function()
@@ -754,7 +726,8 @@ function CarjackVehicle(target)
                     end)
                 end
                 TriggerServerEvent('hud:server:GainStress', math.random(1, 4))
-                TriggerServerEvent('qb-vehiclekeys:server:AcquireVehicleKeys', plate)
+                TriggerServerEvent('qb-vehiclekeys:server:setVehLockState', NetworkGetNetworkIdFromEntity(vehicle), 2)
+                SetVehicleEngineOn(vehicle, false, false, true)
             else
                 Notify(Lang:t('notify.cjackfail'), 'error')
                 FreezeEntityPosition(vehicle, false)
